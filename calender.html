@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Stylish Mobile Calendar</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1724;
+  --card:#1e293b;
+  --accent:#7c3aed;
+  --holiday:#f59e0b;
+  --muted:#94a3b8;
+  --radius:16px;
+  --shadow:0 8px 24px rgba(0,0,0,0.5);
+  color-scheme: dark;
+body, input, textarea, button {
+  font-family: 'Inter', sans-serif;
+  font-weight: 500; /* Medium weight */
+}
+html,body{height:100%; margin:0; background:var(--bg); color:#e6eef8;}
+.app{max-width:600px;margin:0 auto;padding:16px; display:flex; flex-direction:column; gap:20px;}
+header{display:flex;flex-direction:column;gap:12px;}
+header .brand h1{margin:0;font-size:20px; font-weight:700; letter-spacing:0.5px;}
+.controls{display:flex;flex-wrap:wrap;gap:8px; justify-content:space-between;}
+button{background:var(--accent);border:none;padding:10px 14px;border-radius:12px;color:#fff; cursor:pointer; flex:1; font-weight:600; transition:0.2s;}
+button:hover{background:#5b21b6;}
+.big-btn{font-weight:700;}
+.nav{display:flex;gap:6px; flex:1;}
+.month-label{font-weight:700;font-size:16px; flex:1; text-align:center;}
+
+.calendar-card{background:var(--card);padding:16px;border-radius:var(--radius);box-shadow:var(--shadow);}
+.weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px;color:var(--muted);font-size:13px; text-transform:uppercase; letter-spacing:1px;}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px;}
+.day{min-height:70px;padding:6px;border-radius:10px;background:transparent;border:1px solid rgba(255,255,255,0.05);position:relative;overflow:hidden; transition:0.2s;}
+.day:hover{background:rgba(124,58,237,0.1);}
+.day.other-month{opacity:0.3;}
+.date-num{position:absolute;top:6px;left:6px;font-weight:700;font-size:13px;}
+.event-dot{width:8px;height:8px;border-radius:50%;box-shadow:0 0 6px rgba(124,58,237,0.35);position:absolute;bottom:6px;left:6px;}
+.holiday{box-shadow: inset 0 0 0 2px var(--holiday);}
+.today{box-shadow: inset 0 0 0 2px var(--accent);}
+
+.panel{background:var(--card);padding:16px;border-radius:16px; margin-top:12px; box-shadow:var(--shadow);}
+.search{width:100%;padding:10px;border-radius:12px;border:none;background:#1a293b;color:#e6eef8; font-size:14px;}
+
+.modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.75);display:none;align-items:center;justify-content:center;z-index:50;}
+.modal{background:var(--card);padding:20px;border-radius:16px;min-width:300px; border:none; box-shadow:var(--shadow);}
+label{display:block;font-size:14px;margin-top:10px;}
+input, textarea{width:100%;padding:10px;margin-top:6px;border-radius:12px;border:none;background:#1a293b;color:#e6eef8; font-size:14px;}
+.custom-dropdown { position: relative; background: #1a293b; color: #e6eef8; border-radius: 12px; padding: 10px; cursor: pointer; user-select: none; margin-top:6px; font-size:14px; }
+.custom-dropdown .selected::after { content: '▼'; float: right; font-size: 12px; }
+.custom-dropdown .options { display: none; position: absolute; top: 100%; left: 0; right: 0; background: #1a293b; border-radius: 12px; z-index: 100; max-height: 140px; overflow-y: auto; margin-top:4px; }
+.custom-dropdown .option { padding: 10px; cursor: pointer; transition:0.2s; }
+.custom-dropdown .option:hover { background: rgba(124,58,237,0.2); }
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:16px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><h1>Stylish Mobile Calendar</h1></div>
+    <div class="controls">
+      <div class="nav">
+        <button id="prev">◀</button>
+        <div class="month-label" id="monthLabel"></div>
+        <button id="next">▶</button>
+      </div>
+      <button id="todayBtn" class="big-btn">Today</button>
+    </div>
+  </header>
+
+  <div class="calendar-card">
+    <div class="weekdays"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div>
+    <div class="grid" id="calendarGrid"></div>
+  </div>
+
+  <div class="panel">
+    <input id="searchInput" class="search" placeholder="Search events..." />
+    <div id="eventsList" style="margin-top:10px;"></div>
+    <button id="addEventBtn" style="margin-top:10px;">Add Event</button>
+  </div>
+
+  <footer>Built for mobile — major & Hindu holidays included</footer>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <form class="modal" id="eventForm">
+    <h3>Add Event</h3>
+    <label>Title<input id="title" required></label>
+    <label>Description<textarea id="desc" rows="3"></textarea></label>
+    <label>Date<input type="date" id="dateInput" required></label>
+    <label>Color
+      <div class="custom-dropdown" id="colorDropdown">
+        <div class="selected" id="selectedColor">Violet</div>
+        <div class="options">
+          <div class="option" data-color="#7c3aed">Violet</div>
+          <div class="option" data-color="#fb923c">Orange</div>
+          <div class="option" data-color="#10b981">Green</div>
+          <div class="option" data-color="#ef4444">Red</div>
+        </div>
+      </div>
+    </label>
+    <input type="hidden" id="color" value="#7c3aed">
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      <button type="submit" style="flex:1;">Save</button>
+      <button type="button" id="cancelBtn" style="flex:1;">Cancel</button>
+    </div>
+  </form>
+</div>
+
+<script>
+// Elements
+const calendarGrid = document.getElementById('calendarGrid');
+const monthLabel = document.getElementById('monthLabel');
+const prevBtn = document.getElementById('prev');
+const nextBtn = document.getElementById('next');
+const todayBtn = document.getElementById('todayBtn');
+const searchInput = document.getElementById('searchInput');
+const eventsList = document.getElementById('eventsList');
+const addEventBtn = document.getElementById('addEventBtn');
+const modalBackdrop = document.getElementById('modalBackdrop');
+const eventForm = document.getElementById('eventForm');
+const titleInput = document.getElementById('title');
+const descInput = document.getElementById('desc');
+const dateInput = document.getElementById('dateInput');
+const hiddenColor = document.getElementById('color');
+const colorDropdown = document.getElementById('colorDropdown');
+const selectedColor = document.getElementById('selectedColor');
+const options = colorDropdown.querySelectorAll('.option');
+
+let viewDate = new Date(); viewDate.setDate(1);
+const localEvents = JSON.parse(localStorage.getItem('events')||'{}');
+
+// Holidays array including major + Hindu festivals
+const holidays = [
+  { date: '2025-01-01', name: "New Year's Day" },
+  { date: '2025-04-18', name: 'Good Friday' },
+  { date: '2025-04-21', name: 'Easter Monday' },
+  { date: '2025-05-05', name: 'Early May Bank Holiday' },
+  { date: '2025-05-26', name: 'Spring Bank Holiday' },
+  { date: '2025-08-25', name: 'Summer Bank Holiday' },
+  { date: '2025-12-25', name: 'Christmas Day' },
+  { date: '2025-12-26', name: 'Boxing Day' },
+  { date: '2025-03-13', name: 'Holi' },
+  { date: '2025-04-06', name: 'Ram Navami' },
+  { date: '2025-08-09', name: 'Raksha Bandhan' },
+  { date: '2025-08-26', name: 'Krishna Janmashtami' },
+  { date: '2025-08-27', name: 'Ganesh Chaturthi' },
+  { date: '2025-09-22', name: 'Navratri Begins' },
+  { date: '2025-10-02', name: 'Dussehra' },
+  { date: '2025-10-20', name: 'Diwali' },
+  { date: '2025-11-09', name: 'Karwa Chauth' },
+  { date: '2025-11-30', name: 'Gita Jayanti' }
+];
+
+function formatDateKey(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+
+function render(){
+  calendarGrid.innerHTML='';
+  monthLabel.textContent = `${viewDate.toLocaleString(undefined,{month:'long'})} ${viewDate.getFullYear()}`;
+  const year = viewDate.getFullYear(), month = viewDate.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const startIndex = firstDay.getDay();
+  const daysInMonth = new Date(year, month+1,0).getDate();
+  for(let i=0;i<42;i++){
+    const cell = document.createElement('div');
+    cell.className='day';
+    const dateNum = i - startIndex + 1;
+    let cellDate = new Date(year, month, dateNum);
+    if(dateNum<=0 || dateNum>daysInMonth) cell.classList.add('other-month');
+    const key = formatDateKey(cellDate);
+    const numSpan = document.createElement('div');
+    numSpan.className='date-num';
+    numSpan.textContent = cellDate.getDate();
+    cell.appendChild(numSpan);
+    if(formatDateKey(cellDate) === formatDateKey(new Date())) cell.classList.add('today');
+    if(holidays.find(h=>h.date===key)) cell.classList.add('holiday');
+    if(localEvents[key]){
+      localEvents[key].forEach(e=>{
+        const dot = document.createElement('div');
+        dot.className='event-dot';
+        dot.style.background = e.color;
+        cell.appendChild(dot);
+      });
+    }
+    cell.addEventListener('click',()=>openModal(key));
+    calendarGrid.appendChild(cell);
+  }
+  renderEventsList();
+}
+
+function renderEventsList(){
+  eventsList.innerHTML='';
+  holidays.forEach(h=>{
+    const el = document.createElement('div');
+    el.className='event-item';
+    el.textContent = `${h.date} - ${h.name}`;
+    eventsList.appendChild(el);
+  });
+  Object.keys(localEvents).forEach(d=>{
+    localEvents[d].forEach(ev=>{
+      const el = document.createElement('div');
+      el.className='event-item';
+      el.textContent = `${d} - ${ev.title}`;
+      eventsList.appendChild(el);
+    });
+  });
+}
+
+function openModal(date){
+  modalBackdrop.style.display='flex';
+  dateInput.value = date;
+}
+
+addEventBtn.addEventListener('click',()=>openModal(formatDateKey(new Date())));
+document.getElementById('cancelBtn').addEventListener('click',()=>{ modalBackdrop.style.display='none'; });
+
+eventForm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const key = dateInput.value;
+  if(!localEvents[key]) localEvents[key]=[];
+  localEvents[key].push({ title:titleInput.value, desc:descInput.value, color:hiddenColor.value });
+  localStorage.setItem('events', JSON.stringify(localEvents));
+  modalBackdrop.style.display='none';
+  render();
+});
+
+// Custom dropdown logic
+colorDropdown.addEventListener('click', ()=>{
+  const opts = colorDropdown.querySelector('.options');
+  const isOpen = opts.style.display==='block';
+  opts.style.display = isOpen ? 'none':'block';
+});
+options.forEach(option => {
+  option.addEventListener('click', e=>{
+    const color = e.target.getAttribute('data-color');
+    selectedColor.textContent = e.target.textContent;
+    hiddenColor.value = color;
+    colorDropdown.querySelector('.options').style.display='none';
+  });
+});
+document.addEventListener('click', e=>{ if(!colorDropdown.contains(e.target)) colorDropdown.querySelector('.options').style.display='none'; });
+
+prevBtn.addEventListener('click', ()=>{ viewDate.setMonth(viewDate.getMonth()-1); render(); });
+nextBtn.addEventListener('click', ()=>{ viewDate.setMonth(viewDate.getMonth()+1); render(); });
+todayBtn.addEventListener('click', ()=>{ viewDate = new Date(); viewDate.setDate(1); render(); });
+
+searchInput.addEventListener('input', e=>{
+  const q = e.target.value.toLowerCase();
+  Array.from(eventsList.children).forEach(item=>{ item.style.display = item.textContent.toLowerCase().includes(q)?'flex':'none'; });
+});
+
+render();
+</script>
+</body>
+</html>
